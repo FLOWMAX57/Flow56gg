@@ -13,7 +13,9 @@ async function sendTo(e,text){
 }
 $('send').onclick=()=>{const v=$('inp').value.trim();if(v){$('inp').value='';sendTo(cur,v)}};
 $('inp').onkeydown=ev=>{if(ev.key==='Enter')$('send').click()};
+const heard=t=>{if(cur){$('inp').value=t;$('send').click()}};
 $('mic').onclick=()=>{
+ if(window.Android)return Android.listen();
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  const no=()=>{$('inp').placeholder='استخدم مايك الكيبورد 🎤';$('inp').focus()};
  if(!R)return no();const r=new R();r.lang='ar-SD';r.onresult=ev=>{$('inp').value=ev.results[0][0].transcript;$('send').click()};r.onerror=no;r.start();$('inp').placeholder='بسمعك...';

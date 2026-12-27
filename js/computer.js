@@ -13,6 +13,7 @@ function render(msg){
  if(tab==='task')h=S.tasks.length?'<table>'+S.tasks.slice().reverse().map(t=>`<tr><td>${esc(t.text)}</td><td>${E.find(e=>e.id===t.who).n}</td><td>${t.done?'✅ تمت':'⏳ جارية'}</td></tr>`).join('')+'</table>':'<p class="note">ما في مهام. أرسل لأي موظف رسالة تبدأ بـ "سوي" أو "جهز".</p>';
  if(tab==='co')h=`<p>الموظفين: <b>${E.length}</b> · المشاريع المنجزة: <b>${S.projects}</b> · مساحة المكتب: <b>${S.level+1} من 3</b></p>`+(S.level<2?`<div class="row"><button class="g" id="grow">وسّع المكتب (${fmt(150000*(S.level+1))} ج)</button></div>`:'<p class="note">المكتب في أكبر حجم.</p>')+'<div class="row"><button class="p" id="cand">اطلب مقابلة موظف جديد</button></div>';
  if(tab==='set')h=`<p class="note">شغّل llama-server على نفس التلفون، وبعدها فعّل الموديل المحلي هنا. من غيره الموظفين شغالين بالعقل المدمج البسيط.</p><div class="row"><input id="url" dir="ltr" value="${esc(S.ai.url)}"><button class="p" id="test">فعّل واختبر</button></div><div class="row"><button id="off">استخدم العقل المدمج</button></div><p class="note">الحالة: ${S.ai.on?'🟢 الموديل المحلي':'⚪ العقل المدمج'}</p>`;
+ if(tab==='set'&&window.Android)h+=`<div class="row"><button class="g" id="upd">⬇️ فحص التحديث</button></div><p class="note">الإصدار ${Android.version()}</p>`;
  $('app').innerHTML=h+(msg?`<p class="note">${esc(msg)}</p>`:'');
 }
 $('tabs').onclick=ev=>{const k=ev.target.dataset.t;if(k){tab=k;render()}};
@@ -25,9 +26,10 @@ $('app').onclick=async ev=>{
  else if(b.id==='grow')render(expand());
  else if(b.id==='cand'){closeAll();interview()}
  else if(b.id==='test'){S.ai.url=$('url').value.trim();render('بختبر...');try{const r=await fetch(S.ai.url.replace(/\/$/,'')+'/v1/models',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw 0;S.ai.on=true;save();render('اتوصل بالموديل ✅')}catch(x){S.ai.on=false;save();render('ما قدرت أصل للسيرفر. اتأكد إنه شغال.')}}
+ else if(b.id==='upd')Android.update();
  else if(b.id==='off'){S.ai.on=false;save();render()}
 };
 function hud(){$('cash').textContent='الخزنة: '+fmt(S.cash)+' ج'}
 $('bPc').onclick=openPc;
-$('bSnd').onclick=()=>{S.snd=!S.snd;$('bSnd').textContent=S.snd?'🔊':'🔇';if(!S.snd&&window.speechSynthesis)speechSynthesis.cancel();save()};
+$('bSnd').onclick=()=>{S.snd=!S.snd;$('bSnd').textContent=S.snd?'🔊':'🔇';if(!S.snd){if(window.Android)Android.stopSpeak();else if(window.speechSynthesis)speechSynthesis.cancel()}save()};
 

@@ -1,0 +1,36 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Web assets
+        run: node training/build.js && mkdir -p android/app/src/main/assets && cp office.html android/app/src/main/assets/index.html
+      - name: Build
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/k.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/k.jks"
+            gradle -p android assembleRelease
+          else
+            echo "::warning::ما في مفتاح توقيع، ببني للتجربة بس وما بنشر"
+            gradle -p android assembleDebug
+          fi
+      - name: Publish release
+        if: env.KEYSTORE_B64 != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v$BUILD_NUMBER" android/app/build/outputs/apk/release/app-release.apk --title "1.$BUILD_NUMBER" --generate-notes
