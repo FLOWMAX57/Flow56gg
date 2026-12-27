@@ -1,6 +1,6 @@
 # Flow56gg — مكتب الإيجنت
 
-لعبة مكتب 3D فيها 6 موظفين، إنت المدير. نزّل المشروع كله (Code ← Download ZIP)، فك الضغط وافتح `index.html` بـ Chrome.
+لعبة مكتب 3D شركة خدمات بتتوسع، إنت المدير. أسهل طريقة: نزّل `office.html` وافتحو بـ Chrome.
 
 ## الذكاء الأوفلاين (Android + Termux)
 ```
@@ -17,3 +17,4 @@ llama-server -hf Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M -c 2048
 - `js/nlu.js` و `js/model.js`: مصنف فهم الأوامر (أوفلاين)
 - `training/dataset.jsonl`: 5000 جملة مولّدة وأجوبتها
 - إعادة التدريب: `node training/generate.js && node training/train.js`
+- بعد أي تعديل: `node training/build.js` بيعمل `office.html`

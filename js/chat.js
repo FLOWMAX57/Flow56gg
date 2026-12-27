@@ -6,10 +6,10 @@ function drawChat(){$('log').innerHTML=(S.chats[cur.id]||[]).map(m=>`<div class=
 function openChat(e){cur=e;closeAll();$('cName').textContent=e.n+' — '+e.r;$('chat').style.display='flex';if(!(S.chats[e.id]||[]).length)addMsg(e.id,`أهلا يا مدير، أنا ${e.n}، ${e.r}.`);drawChat()}
 async function sendTo(e,text){
  addMsg(e.id,text,true);if(cur===e)drawChat();
- const res=brain(e,text);let a=res.a;
- if(S.ai.on){if(cur===e)$('log').insertAdjacentHTML('beforeend','<div class="msg them">...</div>');
+ const cmd=command(e,text),res=cmd?{a:cmd}:brain(e,text);let a=res.a;
+ if(!cmd&&S.ai.on){if(cur===e)$('log').insertAdjacentHTML('beforeend','<div class="msg them">...</div>');
   try{a=await llm(e,res.free?'':res.a)||a}catch(x){a+=' (الموديل المحلي ما رد)'}}
- addMsg(e.id,a);if(cur===e)drawChat();speak(a,e);return a;
+ addMsg(e.id,a);if(cur===e)drawChat();speak(a,e);if(cmd)setTimeout(()=>{if(cur===e)closeAll()},1500);return a;
 }
 $('send').onclick=()=>{const v=$('inp').value.trim();if(v){$('inp').value='';sendTo(cur,v)}};
 $('inp').onkeydown=ev=>{if(ev.key==='Enter')$('send').click()};
