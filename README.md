@@ -15,4 +15,5 @@ llama-server -hf Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M -c 2048
 ## الملفات
 - `js/` اللعبة مقسمة: الحالة، الصوت، السوق، العقل، المحادثة، الكمبيوتر، الزيارات، 3D
 - `js/nlu.js` و `js/model.js`: مصنف فهم الأوامر (أوفلاين)
-- `training/data.js` أمثلة التدريب، و `node training/train.js` بيعيد التدريب
+- `training/dataset.jsonl`: 5000 جملة مولّدة وأجوبتها
+- إعادة التدريب: `node training/generate.js && node training/train.js`
