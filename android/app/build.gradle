@@ -7,7 +7,7 @@ android {
     defaultConfig { applicationId 'com.flow.office'; minSdk 26; targetSdk 34; versionCode build; versionName "1.${build}" }
     buildFeatures { buildConfig true }
     signingConfigs {
-        if (ks) { release { storeFile file(ks); storePassword System.getenv('KEYSTORE_PASS'); keyAlias 'app'; keyPassword System.getenv('KEYSTORE_PASS') } }
+        if (ks) { release { storeFile file(ks); storePassword System.getenv('KEYSTORE_PASS'); keyAlias 'androiddebugkey'; keyPassword System.getenv('KEYSTORE_PASS') } }
     }
     buildTypes { release { if (ks) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

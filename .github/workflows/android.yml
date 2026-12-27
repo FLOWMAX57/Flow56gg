@@ -3,14 +3,23 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'نشر كتحديث للتطبيق'
+        type: boolean
+        default: false
+      notes:
+        description: 'ملاحظات التحديث (افصل بـ |)'
+        type: string
+        default: 'تحسينات وإصلاحات'
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+      KEYSTORE_PASS: android
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +39,12 @@ jobs:
             echo "::warning::ما في مفتاح توقيع، ببني للتجربة بس وما بنشر"
             gradle -p android assembleDebug
           fi
-      - name: Publish release
-        if: env.KEYSTORE_B64 != ''
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "v$BUILD_NUMBER" android/app/build/outputs/apk/release/app-release.apk --title "1.$BUILD_NUMBER" --generate-notes
+      - name: Publish in-app update
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::أضف السر DEBUG_KEYSTORE_BASE64 أول"; exit 1; fi
+          printf '%s' "$NOTES" | tr '|' '\n' > notes.txt
+          gh release create "v$BUILD_NUMBER" android/app/build/outputs/apk/release/app-release.apk --title "1.$BUILD_NUMBER" --notes-file notes.txt --latest

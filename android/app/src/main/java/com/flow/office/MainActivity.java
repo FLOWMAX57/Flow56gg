@@ -18,7 +18,8 @@ public class MainActivity extends Activity {
     private static final String INSTALL = "com.flow.office.INSTALL";
     private WebView web;
     private TextToSpeech tts;
-    private boolean updating;
+    private volatile boolean updating;
+    private volatile String apkUrl;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -29,12 +30,12 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             // التطبيق ما بيفتح أي صفحة خارجية
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public void onPageFinished(WebView v, String url) { checkUpdate(false); }
         });
         web.addJavascriptInterface(this, "Android");
         setContentView(web);
         tts = new TextToSpeech(this, s -> { if (s == TextToSpeech.SUCCESS) tts.setLanguage(new Locale("ar")); });
         web.loadUrl("file:///android_asset/index.html");
-        checkUpdate(false);
     }
 
     @JavascriptInterface public void speak(String text, float pitch) {
@@ -60,6 +61,9 @@ public class MainActivity extends Activity {
 
     private void toast(String s) { runOnUiThread(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show()); }
 
+    private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
+    @JavascriptInterface public void download() { if (apkUrl != null) install(apkUrl); }
+
     private static HttpURLConnection open(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
@@ -80,13 +84,44 @@ public class MainActivity extends Activity {
                 JSONObject release = new JSONObject(s.toString());
                 int latest = Integer.parseInt(release.getString("tag_name").substring(1));
                 if (latest <= BuildConfig.VERSION_CODE) { if (manual) toast("عندك آخر إصدار ✅"); return; }
-                String apk = release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
-                runOnUiThread(() -> new AlertDialog.Builder(this)
-                    .setTitle("في تحديث جديد 1." + latest)
-                    .setPositiveButton("حدّث", (d, w) -> install(apk))
-                    .setNegativeButton("بعدين", null).show());
+                apkUrl = release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
+                js("showUpdate(" + latest + "," + JSONObject.quote(release.optString("body", "")) + ")");
             } catch (Exception e) { if (manual) toast("ما قدرت أفحص التحديث، اتأكد من النت"); }
         }).start();
+    }
+
+    // ينزّل في الكاش، ولو النت قطع بيكمل من آخر نقطة
+    private File fetch(String url) throws Exception {
+        File part = new File(getCacheDir(), "update-" + url.hashCode() + ".apk");
+        Exception last = null;
+        for (int attempt = 0; attempt < 8; attempt++) {
+            try {
+                long have = part.length();
+                HttpURLConnection c = open(url);
+                if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+                int code = c.getResponseCode();
+                if (code == 416) return part;
+                if (code != 200 && code != 206) throw new IOException("HTTP " + code);
+                if (code == 200) have = 0;
+                long total = have + c.getContentLengthLong(), got = have;
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part, code == 206)) {
+                    byte[] buf = new byte[65536];
+                    int shown = -1;
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        out.write(buf, 0, n);
+                        got += n;
+                        int pct = total > 0 ? (int) (got * 100 / total) : 0;
+                        if (pct != shown) { shown = pct; js("updProgress(" + pct + ")"); }
+                    }
+                }
+                if (got < total) throw new IOException("التنزيل ما اكتمل");
+                return part;
+            } catch (IOException e) {
+                last = e;
+                Thread.sleep(2000L * (attempt + 1));
+            }
+        }
+        throw last;
     }
 
     private void install(String url) {
@@ -98,15 +133,15 @@ public class MainActivity extends Activity {
         }
         if (updating) return;
         updating = true;
-        toast("بنزّل التحديث...");
         new Thread(() -> {
             try {
+                File apk = fetch(url);
                 PackageInstaller pi = getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 p.setAppPackageName(getPackageName());
                 int id = pi.createSession(p);
                 try (PackageInstaller.Session session = pi.openSession(id)) {
-                    try (InputStream in = open(url).getInputStream(); OutputStream out = session.openWrite("app.apk", 0, -1)) {
+                    try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("app.apk", 0, apk.length())) {
                         byte[] buf = new byte[65536];
                         for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                         session.fsync(out);
@@ -115,7 +150,10 @@ public class MainActivity extends Activity {
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                     session.commit(PendingIntent.getActivity(this, id, i, flags).getIntentSender());
                 }
-            } catch (Exception e) { toast("فشل التحديث: " + e.getMessage()); }
+            } catch (Exception e) {
+                toast("فشل التحديث: " + e.getMessage());
+                js("updFailed()");
+            }
             updating = false;
         }).start();
     }
