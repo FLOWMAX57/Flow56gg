@@ -1,7 +1,7 @@
 # Flow56gg — مكتب الإيجنت
 
 ## نشر تحديث (نفس طريقة Flowgame2)
-1. مرة واحدة: السر `DEBUG_KEYSTORE_BASE64` في Settings ← Secrets ← Actions، والمستودع Public.
+1. مرة واحدة: السر `KEY_PASS` (كلمة سر `android/release.jks`) في Settings ← Secrets ← Actions، والمستودع Public.
 2. Actions ← Android ← Run workflow ← فعّل publish.
 
 لعبة مكتب 3D شركة خدمات بتتوسع، إنت المدير. أسهل طريقة: نزّل `office.html` وافتحو بـ Chrome.

@@ -18,8 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-      KEYSTORE_PASS: android
+      KEYSTORE_PASS: ${{ secrets.KEY_PASS }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
@@ -31,9 +30,8 @@ jobs:
         run: node training/build.js && mkdir -p android/app/src/main/assets && cp office.html android/app/src/main/assets/index.html
       - name: Build
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/k.jks"
-            export KEYSTORE_FILE="$RUNNER_TEMP/k.jks"
+          if [ -n "$KEYSTORE_PASS" ]; then
+            export KEYSTORE_FILE="$PWD/android/release.jks"
             gradle -p android assembleRelease
           else
             echo "::warning::ما في مفتاح توقيع، ببني للتجربة بس وما بنشر"
@@ -45,6 +43,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "::error::أضف السر DEBUG_KEYSTORE_BASE64 أول"; exit 1; fi
+          if [ -z "$KEYSTORE_PASS" ]; then echo "::error::أضف السر KEY_PASS أول"; exit 1; fi
           printf '%s' "$NOTES" | tr '|' '\n' > notes.txt
           gh release create "v$BUILD_NUMBER" android/app/build/outputs/apk/release/app-release.apk --title "1.$BUILD_NUMBER" --notes-file notes.txt --latest
